@@ -253,21 +253,19 @@
       STRIDE ▸ <span class="live" id="hudStride">2.1 HZ</span>
     </div>
     <div class="hud br mono" aria-hidden="true">
-      RENDER ▸ <b id="hudModel">PROCEDURAL</b><br>
+      RENDER ▸ <b id="hudModel">HUSKY // WIREFRAME</b><br>
       FATIGUE ▸ <b>0.00%</b>
     </div>
   </aside>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 (function () {
   'use strict';
 
   var ACID = 0xC8FF00, INK = 0xF4F4F6;
   var NOMINAL = 1.0, OVERDRIVE = 2.5;
-  var GLB_URL = 'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb';
 
   /* ---------- UI STATE ---------- */
   var overdrive = false;
@@ -392,7 +390,8 @@
     { l: makeLeg(-0.82, -0.24, false), ph: Math.PI + 0.35 }
   ];
 
-  hound.position.set(0, 0, 0);
+  hound.scale.setScalar(1.18);
+  hound.position.set(-0.55, 0, 0);
   scene.add(hound);
 
   var houndT = 0;
@@ -450,51 +449,6 @@
     sGeo.attributes.position.needsUpdate = true;
   }
 
-  /* ---------- GLTF ROBOT ---------- */
-  var mixer = null, robot = null;
-
-  function loadRobot() {
-    if (typeof THREE.GLTFLoader === 'undefined' || typeof fetch === 'undefined') return;
-    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 9000);
-
-    fetch(GLB_URL, { mode: 'cors', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-      .then(function (buf) {
-        clearTimeout(timer);
-        var loader = new THREE.GLTFLoader();
-        loader.parse(buf, '', function (gltf) {
-          var mat = new THREE.MeshStandardMaterial({ color: 0x11141d, roughness: 0.35, metalness: 0.85 });
-          gltf.scene.traverse(function (o) {
-            if (o.isMesh || o.isSkinnedMesh) { o.material = mat; o.frustumCulled = false; }
-          });
-
-          var box = new THREE.Box3().setFromObject(gltf.scene);
-          var h = box.max.y - box.min.y || 1;
-          var s = 3.1 / h;
-          gltf.scene.scale.setScalar(s);
-          gltf.scene.position.y = -box.min.y * s;
-
-          robot = new THREE.Group();
-          robot.add(gltf.scene);
-          robot.rotation.y = Math.PI / 2;
-
-          mixer = new THREE.AnimationMixer(gltf.scene);
-          var clip = THREE.AnimationClip.findByName(gltf.animations, 'Running') || gltf.animations[0];
-          if (!clip) throw new Error('no clip');
-          var action = mixer.clipAction(clip);
-          action.play();
-          mixer.timeScale = pace;
-
-          scene.add(robot);
-          scene.remove(hound);
-          hudModel.textContent = 'GLTF // RUNNING';
-        }, function () { hudModel.textContent = 'PROCEDURAL'; });
-      })
-      .catch(function () { clearTimeout(timer); hudModel.textContent = 'PROCEDURAL'; });
-  }
-  loadRobot();
-
   /* ---------- POINTER PARALLAX ---------- */
   var tx = 0, ty = 0, cx = 0, cy = 0;
   window.addEventListener('pointermove', function (e) {
@@ -527,9 +481,7 @@
 
     pace += (paceTarget - pace) * Math.min(1, dt * 5);
 
-    if (mixer) mixer.timeScale = pace;
-    if (mixer) mixer.update(dt);
-    if (!robot) animateHound(dt * pace);
+    animateHound(dt * pace);
     updateStreaks(dt);
 
     if (marqueeAnim) marqueeAnim.playbackRate = pace;
